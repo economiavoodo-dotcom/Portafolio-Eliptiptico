@@ -7,7 +7,7 @@ name = "portafolio-eliptico"
 version = "0.25.0"
 description = "Sistema cuantitativo de modelos elipticos, inferencia y optimizacion de carteras"
 requires-python = ">=3.11"
-dependencies = ["numpy>=1.26", "pandas>=2.1", "scipy>=1.11", "pydantic>=2.5", "PyYAML>=6.0", "matplotlib>=3.8", "scikit-learn>=1.3"]
+dependencies = ["numpy>=1.26", "pandas>=2.1", "scipy>=1.11", "pydantic>=2.5", "PyYAML>=6.0", "matplotlib>=3.8", "scikit-learn>=1.3", "openpyxl>=3.1"]
 
 [project.optional-dependencies]
 mt5 = ["MetaTrader5>=5.0.45"]

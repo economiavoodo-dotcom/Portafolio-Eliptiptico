@@ -1,7 +1,8 @@
 import argparse
 from pathlib import Path
 import pandas as pd
-from .comparison import compare_portfolios, export_comparison
+from .audit_open import audit_open_positions, export_open_audit, format_audit_summary
+from .comparison import compare_portfolios, export_comparison, returns_for
 from .config import load_config
 from .data.mt5 import download_many
 from .engine import load_downloaded_data, run_analysis
@@ -10,10 +11,32 @@ from .data.quality import validate_ohlc
 
 def main():
     parser = argparse.ArgumentParser(description="Motor de análisis de carteras")
-    parser.add_argument("command", choices=["download", "validate", "analyze", "compare"])
+    parser.add_argument("command", choices=["download", "validate", "analyze", "compare", "audit-open"])
     parser.add_argument("--config", default="config/settings.yaml")
     parser.add_argument("--portfolio", default=None)
+    parser.add_argument("--report", default=None, help="Ruta a ReportTrade-*.xlsx de MT5 (para audit-open)")
+    parser.add_argument("--raw-dir", default="data/raw", help="Carpeta con CSV *_MN1.csv (opcional para audit-open)")
+    parser.add_argument("--out", default="reports", help="Carpeta de salida del informe (para audit-open)")
+    parser.add_argument("--student-t-df", type=float, default=5.0, help="Grados de libertad Student-t (>2) para VaR")
     args = parser.parse_args()
+    if args.command == "audit-open":
+        if not args.report:
+            parser.error("audit-open requiere --report <ruta_a_ReportTrade.xlsx>")
+        returns_df = None
+        raw_path = Path(args.raw_dir)
+        if raw_path.exists() and list(raw_path.glob("*_MN1.csv")):
+            raw = load_downloaded_data(raw_path)
+            available = sorted(raw["symbol"].unique().tolist())
+            if len(available) >= 2:
+                try:
+                    returns_df = returns_for(raw, available)
+                except ValueError:
+                    returns_df = None
+        audit = audit_open_positions(args.report, returns_df=returns_df, student_t_df=args.student_t_df)
+        paths = export_open_audit(audit, args.out)
+        print(format_audit_summary(audit))
+        print(f"\nInforme HTML: {paths['html']}")
+        return
     cfg = load_config(args.config)
     if args.command == "download":
         paths, catalog = download_many(cfg)

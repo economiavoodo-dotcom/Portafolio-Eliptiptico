@@ -1,8 +1,9 @@
 from pathlib import Path
 import gradio as gr
 import pandas as pd
+from portafolio.audit_open import audit_open_positions, export_open_audit, format_audit_summary
 from portafolio.config import load_config
-from portafolio.comparison import compare_portfolios, export_comparison
+from portafolio.comparison import compare_portfolios, export_comparison, returns_for
 from portafolio.data.mt5 import download_many
 from portafolio.engine import run_analysis, load_downloaded_data
 from portafolio.statistics.returns import close_matrix, calculate_returns
@@ -133,6 +134,34 @@ def rolling_backtest_action(symbols_text, window, holdout_months, confidence, st
             f"DETALLE MENSUAL (primeras 15 filas)\n{result['monthly'].head(15).to_string(index=False)}\n\nInforme reproducible generado: {report['archive']}", report['archive'])
 
 
+def audit_open_action(report_file, include_mn1_risk, student_t_df):
+    if report_file is None:
+        raise gr.Error("Sube primero tu archivo ReportTrade-*.xlsx exportado desde MetaTrader 5.")
+    report_path = report_file if isinstance(report_file, (str, Path)) else getattr(report_file, "name", None)
+    returns_df = None
+    if include_mn1_risk:
+        raw_dir = Path("data/raw")
+        if raw_dir.exists() and list(raw_dir.glob("*_MN1.csv")):
+            try:
+                raw = load_downloaded_data(raw_dir)
+                available = sorted(raw["symbol"].unique().tolist())
+                if len(available) >= 2:
+                    returns_df = returns_for(raw, available)
+            except Exception:
+                returns_df = None
+    try:
+        audit = audit_open_positions(report_path, returns_df=returns_df, student_t_df=float(student_t_df))
+    except Exception as exc:
+        raise gr.Error(str(exc)) from exc
+    paths = export_open_audit(audit, Path("reports"))
+    sym_table = audit["by_symbol"][[
+        "symbol", "group", "long_notional_usd", "short_notional_usd", "hedged_notional_usd",
+        "gross_weight_pct", "swap_accrued_usd", "floating_pnl_usd",
+        "est_annual_swap_usd", "est_annual_hedge_bleed_usd", "positions_without_sl",
+    ]].round(2)
+    return format_audit_summary(audit), sym_table, paths["html"]
+
+
 with gr.Blocks(title="Portafolio Elíptico") as demo:
     gr.Markdown("# Modelos elípticos e ingeniería de carteras\nMotor inicial conectado a MT5. No ejecuta operaciones.")
     with gr.Row():
@@ -142,6 +171,17 @@ with gr.Blocks(title="Portafolio Elíptico") as demo:
     output = gr.Textbox(label="Resultado", lines=14)
     download.click(download_action, outputs=output)
     analyze.click(analyze_action, inputs=portfolio, outputs=output)
+    with gr.Tab("Auditoría abierta (MT5)"):
+        gr.Markdown("Sube tu `ReportTrade-*.xlsx` (pestaña Operaciones → Informe en MT5). Se procesa localmente y mide tu **apalancamiento natural real**, swap anual, fuga por hedge, concentración y posiciones sin Stop Loss.")
+        audit_file = gr.File(label="Archivo ReportTrade-*.xlsx", file_types=[".xlsx"])
+        with gr.Row():
+            audit_include_mn1 = gr.Checkbox(value=True, label="Incluir volatilidad y VaR si hay históricos MN1 en data/raw/")
+            audit_df = gr.Number(value=5.0, minimum=2.1, maximum=100.0, label="Student-t df (>2)")
+        audit_button = gr.Button("Auditar cartera abierta")
+        audit_summary = gr.Textbox(label="Resumen y alertas", lines=18)
+        audit_table = gr.Dataframe(label="Detalle por activo")
+        audit_html = gr.File(label="Informe HTML descargable")
+        audit_button.click(audit_open_action, inputs=[audit_file, audit_include_mn1, audit_df], outputs=[audit_summary, audit_table, audit_html])
     with gr.Tab("Comparar carteras"):
         gr.Markdown("Compara las carteras de config/settings.yaml (máximo 5) sobre las mismas fechas, con apalancamiento y costos.")
         compare_button = gr.Button("Comparar")
