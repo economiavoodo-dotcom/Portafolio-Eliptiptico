@@ -12,7 +12,6 @@ from portafolio.optimization import (
     evaluate_tail_forecast,
     evaluate_portfolio_distribution,
     optimize_portfolio_skew_normal_cvar,
-    evaluate_skew_normal_distribution,
     rolling_distributional_backtest,
     ExecutionCostModel,
 )
@@ -60,8 +59,8 @@ def distribution_action(symbols_text, confidence, student_t_df, train_fraction):
     prices = close_matrix(selected, 'close').reindex(columns=symbols)
     returns = calculate_returns(prices, method='simple').dropna(how='any')
     split = int(len(returns) * float(train_fraction))
-    if split < 24 or len(returns) - split < 12:
-        raise gr.Error('Se requieren al menos 24 meses de entrenamiento y 12 meses OOS.')
+    if split < 36 or len(returns) - split < 12:
+        raise gr.Error('Se requieren al menos 36 meses de entrenamiento (exigencia de skew-normal) y 12 meses OOS.')
     train, test = returns.iloc[:split], returns.iloc[split:]
     empirical = optimize_portfolio_multiobjective(train.to_numpy(), objective='min_cvar', confidence=float(confidence))
     normal = optimize_portfolio_elliptical_cvar(train.to_numpy(), family='normal', confidence=float(confidence))

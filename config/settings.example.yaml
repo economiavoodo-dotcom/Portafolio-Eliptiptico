@@ -1,0 +1,83 @@
+project:
+  name: "Portafolio Eliptico"
+  base_currency: "USD"
+  primary_timeframe: "MN1"
+  return_type: "log" # simple | log
+  price_field: "close"
+
+mt5:
+  path: null # opcional: ruta completa a terminal64.exe
+  timeframe: "MN1"
+  date_from: "2016-11-16"
+  date_to: null # null = fecha actual
+  symbols:
+    - "AAPL.O"
+    - "MSFT.O"
+
+storage:
+  raw_dir: "data/raw"
+  catalog_file: "data/catalog.csv"
+  processed_dir: "data/processed"
+
+universes:
+  - id: "tecnologia"
+    name: "Tecnologia"
+    symbols: ["AAPL.O", "MSFT.O"]
+    filters:
+      asset_type: ["equity"]
+      country: ["US"]
+      currency: ["USD"]
+
+portfolios:   # máximo 5 para comparar
+  - id: "sin_apalancamiento"
+    universe_id: "tecnologia"
+    objective: "max_sharpe"   # gmvp | max_sharpe | target_return
+    covariance_estimator: "constant_correlation"   # o sample
+    student_t_df: 5
+    risk_free_rate: 0.0       # anual
+    constraints:
+      min_weight: 0.0
+      max_weight: 1.0
+      allow_short: false
+      asset_bounds: {}        # "AAPL.O": {max: 0.60}
+      groups: []              # {name: g, members: ["AAPL.O"], max: 0.60}
+  - id: "apalancada_3x"
+    universe_id: "tecnologia"
+    objective: "max_sharpe"
+    constraints: {min_weight: 0.0, max_weight: 1.0}
+    max_gross_exposure: null
+    leverage:
+      multiple: 3.0
+      holding_months: 6
+      financing_basis: "notional"   # notional (CFD) | borrowed (solo lo prestado)
+      long_rate: 0.07               # EJEMPLO anual: sustituir por el de su broker
+      short_rate: 0.03              # EJEMPLO anual
+      roundtrip_bps: 20             # EJEMPLO ida y vuelta
+      margin_rate: 0.20             # EJEMPLO
+      per_symbol: {}                # "AAPL.O": {long_rate: 0.08, roundtrip_bps: 35}
+
+# Costos operativos: valores ilustrativos desactivados (cero). Sustituir por
+# condiciones verificadas del broker y de la cuenta antes de evaluar costos.
+execution_costs:
+  spread_bps: 0.0          # costo TOTAL bid/ask; no usar con precios ya ejecutados bid/ask
+  slippage_bps: 0.0
+  commission_bps: 0.0
+  fixed_commission_per_order: 0.0
+  orders: 0
+  long_financing_annual: 0.0
+  short_financing_annual: 0.0
+  financing_days: 0
+
+# Margen: completar por símbolo con margin_rate O leverage, nunca ambos.
+# No se infiere apalancamiento del nombre del activo ni del broker.
+margin:
+  margin_rates: {}
+  leverage: {}
+
+risk_limits:
+  max_gross_exposure: null
+  net_exposure_min: null
+  net_exposure_max: null
+  max_short_exposure: null
+  asset_abs_max: {}
+  max_margin_fraction: null

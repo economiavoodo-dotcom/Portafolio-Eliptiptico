@@ -1,0 +1,17 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+.env
+*.pyc
+/data/raw/
+/data/processed/
+/reports/generated/
+
+# Local config & build artifacts
+config/settings.yaml
+*.egg-info/
+build/
+dist/
+/reports/
+*.xlsx
